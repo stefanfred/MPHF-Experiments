@@ -37,8 +37,8 @@
 #include "kphf/KRecSplitContender.hpp"
 #include "kphf/KPtrHashContender.hpp"
 #include "kphf/ThresholdBasedBumpingSampledContender.hpp"
-#include "kphf/GroupBumpingContender.hpp"
-#include "kphf/LayeredThresholdBumpingContender.hpp"
+#include "kphf/FingerprintGroupBumpingContender.hpp"
+#include "kphf/FingerprintThresholdBumpingContender.hpp"
 
 #ifdef HAS_VULKAN
 #include "bucketplacement/GpuPhobicContender.h"
@@ -163,12 +163,12 @@ const std::vector<ContenderSpec> &allContenders() {
         {"kRecSplit", "k-RecSplit", kMinimal, RUN_NK(kRecSplitContenderRunner)},
         {"kPtrHash", "k-PtrHash (C++ port), ad-hoc vs. natural (log-count) seed score", kPtrHashSupports,
          [](const RunConfig &c) { kPtrHashContenderRunner(c.N, c.k, c.alpha); }},
-        {"groupBumping", "Group bumping (one bit per group of bins, any k and alpha <= 1)",
+        {"fingerprintGroupBumping", "Fingerprint group bumping (one bit per group of bins, any k and alpha <= 1)",
          [](size_t k, double a) { return k >= 1 && a > 0 && a <= 1.0 + 1e-9; },
-         [](const RunConfig &c) { groupBumpingContenderRunner(c.N, c.k, c.alpha); }},
-        {"layeredThresholdBumping", "Layered threshold bumping (one threshold per kept bin, heavily loaded regime)",
+         [](const RunConfig &c) { fingerprintGroupBumpingContenderRunner(c.N, c.k, c.alpha); }},
+        {"fingerprintThresholdBumping", "Fingerprint threshold bumping (one threshold code per kept bin, heavily loaded regime)",
          [](size_t k, double a) { return k >= 1 && a > 0 && a <= 1.0 + 1e-9; },
-         [](const RunConfig &c) { layeredThresholdBumpingContenderRunner(c.N, c.k, c.alpha); }},
+         [](const RunConfig &c) { fingerprintThresholdBumpingContenderRunner(c.N, c.k, c.alpha); }},
     };
     return list;
 }

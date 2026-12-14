@@ -1,31 +1,31 @@
 #pragma once
 
-#include <GroupBumping.hpp>
+#include <FingerprintGroupBumping.hpp>
 #include "Contender.h"
 
 template <class Rank>
-class GroupBumpingContender : public Contender {
+class FingerprintGroupBumpingContender : public Contender {
     public:
-        kphf::GroupBumping::GroupBumping<Rank> kphf;
+        kphf::FingerprintGroupBumping::FingerprintGroupBumping<Rank> kphf;
         double targetF;
 
         /**
          * @param targetF probability that a group contains an overflowing bin (controls the group size);
          *                0 chooses the group size per layer from the actual bin loads (fewest bits per placed bin)
          */
-        GroupBumpingContender(size_t N, size_t k, double loadFactor, double targetF)
+        FingerprintGroupBumpingContender(size_t N, size_t k, double loadFactor, double targetF)
                 : Contender(N, k, loadFactor), targetF(targetF) {
         }
 
         std::string name() override {
-            return std::string("GroupBumping")
+            return std::string("FingerprintGroupBumping")
                     + " f=" + (targetF > 0 ? std::to_string(targetF) : std::string("auto"))
                     + " rank=" + Rank::name();
             // The structure is only known after construction, so its layer count etc. is not part of the name.
         }
 
         void construct(const std::vector<std::string> &keys) override {
-            kphf = kphf::GroupBumping::GroupBumping<Rank>(keys, k_contender, M, targetF);
+            kphf = kphf::FingerprintGroupBumping::FingerprintGroupBumping<Rank>(keys, k_contender, M, targetF);
         }
 
         size_t sizeBits() override {
@@ -53,4 +53,4 @@ class GroupBumpingContender : public Contender {
         bool hasLookup() const override { return true; }
 };
 
-void groupBumpingContenderRunner(size_t N, size_t k, double loadFactor);
+void fingerprintGroupBumpingContenderRunner(size_t N, size_t k, double loadFactor);

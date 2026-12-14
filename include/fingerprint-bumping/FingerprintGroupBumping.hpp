@@ -15,7 +15,7 @@
 #include <MidRank.hpp>
 
 /**
- * Group bumping: a non-minimal k-perfect hash function for load factors alpha <= 1.
+ * Fingerprint group bumping: a non-minimal k-perfect hash function for load factors alpha <= 1.
  *
  * Layer l hashes its n_l keys into B_l bins (load alpha) and cuts the bins into groups of G_l consecutive bins.
  * Every group that contains a bin with more than k keys is bumped. Then the non-overflowing groups with the fewest
@@ -32,7 +32,7 @@
  * sizes on the actual bin loads and takes the one with the fewest stored bits per bin that leaves the structure,
  * which minimizes the total space if all layers behave alike.
  */
-namespace kphf::GroupBumping {
+namespace kphf::FingerprintGroupBumping {
 
 /** Default: 3.3% overhead, at most 4 popcounts and no division (fast for in-cache vectors). */
 struct MidRank16 : public inlinerank::MidRank16 {
@@ -78,7 +78,7 @@ inline double poissonSurvival(size_t k, double mu) {  // P(Pois(mu) > k), summed
 }
 
 template <class Rank = MidRank16>
-class GroupBumping {
+class FingerprintGroupBumping {
     struct Layer {
         uint64_t B;     // bins
         uint64_t divM;  // ceil(2^64 / G) for G > 1, so j / G = mulhi(divM, j) for j < 2^32
@@ -148,14 +148,14 @@ class GroupBumping {
     }
 
   public:
-    GroupBumping() = default;
+    FingerprintGroupBumping() = default;
 
     /**
      * @param numBins output range M (bins of capacity k)
      * @param targetF probability that a group contains an overflowing bin; 0 chooses the group size per layer
      * @param firstF the same for the first layer (where most queries end); negative: same as targetF
      */
-    GroupBumping(const std::vector<std::string> &keys, size_t k, size_t numBins, double targetF = 0,
+    FingerprintGroupBumping(const std::vector<std::string> &keys, size_t k, size_t numBins, double targetF = 0,
                  double firstF = -1)
         : N(keys.size()), k(k), M(numBins), targetF(targetF), firstF(firstF < 0 ? targetF : firstF) {
         if (uint64_t(N) > uint64_t(k) * M) throw std::invalid_argument("load factor > 1");
@@ -164,7 +164,7 @@ class GroupBumping {
         uint64_t B = M, binOff = 0, gOff = 0, rankOff = 0;
         std::vector<uint32_t> cnt;
         for (size_t l = 0; !cur.empty(); l++) {
-            if (l > 100000) throw std::runtime_error("GroupBumping: no progress");
+            if (l > 100000) throw std::runtime_error("FingerprintGroupBumping: no progress");
             keySteps += cur.size();
             cnt.assign(B, 0);
             for (uint64_t x : cur) cnt[mulhi(x, B)]++;
@@ -198,7 +198,7 @@ class GroupBumping {
                 if (best.bumped[mulhi(x, B) / best.G]) next.push_back(x * STEP);
             cur.swap(next);
             B -= best.keptBins;
-            if (!cur.empty() && B == 0) throw std::logic_error("GroupBumping: keys left but no bins");
+            if (!cur.empty() && B == 0) throw std::logic_error("FingerprintGroupBumping: keys left but no bins");
         }
         kept = Rank(bits, gOff);
     }
@@ -223,4 +223,4 @@ class GroupBumping {
     uint64_t firstGroupSize() const { return layers.empty() ? 0 : layers[0].G; }
 };
 
-}  // namespace kphf::GroupBumping
+}  // namespace kphf::FingerprintGroupBumping

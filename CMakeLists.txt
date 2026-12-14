@@ -106,7 +106,7 @@ endif()
 add_library(KphfCompetitors INTERFACE)
 target_include_directories(KphfCompetitors INTERFACE
         include/common include/pachash include/recsplit include/hash-displace include/threshold-based-bumping
-        include/kptrhash include/group-bumping)
+        include/kptrhash include/fingerprint-bumping)
 target_link_libraries(KphfCompetitors INTERFACE gcem Sux FiPS SimpleRibbon ConsensusRecSplit ByteHamsterUtil)
 target_compile_features(KphfCompetitors INTERFACE cxx_std_23)
 target_link_libraries(PerfectHashingCompetitors INTERFACE KphfCompetitors)
