@@ -47,7 +47,6 @@
 #ifdef SIMD
 #include "recsplit/SIMDRecSplitContender.h"
 #include "shockhash/ShockHashSimdContender.h"
-#include "bucketplacement/CopphicContender.h"
 #endif
 
 using namespace support;
@@ -98,21 +97,6 @@ const std::vector<ContenderSpec> &allContenders() {
          [](const RunConfig &c) {
             #ifdef SIMD
                 simdRecSplitContenderRunner(c.N);
-            #else
-                (void) c;
-            #endif
-         }},
-        {"cophobic", "CoPHOBIC",
-         [](size_t k, double a) {
-            #ifdef SIMD
-                return minimalPhfOnly(k, a);
-            #else
-                (void) k; (void) a; return false;
-            #endif
-         },
-         [](const RunConfig &c) {
-            #ifdef SIMD
-                copphicContenderRunner(c.N);
             #else
                 (void) c;
             #endif
