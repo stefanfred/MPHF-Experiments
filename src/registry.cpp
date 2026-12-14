@@ -38,6 +38,7 @@
 #include "kphf/KPtrHashContender.hpp"
 #include "kphf/ThresholdBasedBumpingSampledContender.hpp"
 #include "kphf/GroupBumpingContender.hpp"
+#include "kphf/LayeredThresholdBumpingContender.hpp"
 
 #ifdef HAS_VULKAN
 #include "bucketplacement/GpuPhobicContender.h"
@@ -165,6 +166,9 @@ const std::vector<ContenderSpec> &allContenders() {
         {"groupBumping", "Group bumping (one bit per group of bins, any k and alpha <= 1)",
          [](size_t k, double a) { return k >= 1 && a > 0 && a <= 1.0 + 1e-9; },
          [](const RunConfig &c) { groupBumpingContenderRunner(c.N, c.k, c.alpha); }},
+        {"layeredThresholdBumping", "Layered threshold bumping (one threshold per kept bin, heavily loaded regime)",
+         [](size_t k, double a) { return k >= 1 && a > 0 && a <= 1.0 + 1e-9; },
+         [](const RunConfig &c) { layeredThresholdBumpingContenderRunner(c.N, c.k, c.alpha); }},
     };
     return list;
 }
