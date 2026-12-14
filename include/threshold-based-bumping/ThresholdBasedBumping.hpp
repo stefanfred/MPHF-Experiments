@@ -189,6 +189,8 @@ public:
               gaps(std::vector<uint64_t>(), 0) {
         double overload_bucket_size = _k * overload;
         uint64_t total_buckets = (n + _k - 1) / _k;
+        // If n is not a multiple of k, only the last bin is not full: it gets capacity n - k * (total_buckets - 1)
+        const uint64_t lastCapacity = n - _k * (total_buckets - 1);
         thresholds.resize((total_buckets * threshold_size + 7) / 8 + 7);
         thresholds.shrink_to_fit();
 
@@ -219,11 +221,12 @@ public:
                 auto start = next;
                 while (next != keys.end() && getBucket(*next, cur_buckets) == j) ++next;
                 auto bucket = std::ranges::subrange(start, next);
+                const uint64_t capacity = offset + j == total_buckets - 1 ? lastCapacity : _k;
                 uint64_t tidx;
-                if (bucket.size() <= _k) {
+                if (bucket.size() <= capacity) {
                     tidx = n_thresholds;
                 } else {
-                    Hash128 kthKey = *quickSelect(bucket.begin(), bucket.end(), _k);
+                    Hash128 kthKey = *quickSelect(bucket.begin(), bucket.end(), capacity);
                     tidx = std::ranges::upper_bound(avail_thresholds, kthKey.lo) - avail_thresholds.begin();
                 }
 
@@ -253,7 +256,7 @@ public:
 
                 if constexpr (packing) {
                     for (Hash128 h: bumpOrFillPossibly) {
-                        if (in_bucket < _k) {
+                        if (in_bucket < capacity) {
                             in_bucket++;
                             retrievalItems.emplace_back(h.lo, true);
                         } else {
@@ -274,7 +277,7 @@ public:
                 word |= tidx << off%8;
                 memcpy(thresholds.data() + off/8, &word, 8);
 
-                for (uint64_t c = 0; c < _k - in_bucket; c++) {
+                for (uint64_t c = 0; c < capacity - in_bucket; c++) {
                     spots.push_back(offset + j);
                 }
             }

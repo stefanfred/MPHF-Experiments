@@ -42,15 +42,6 @@ class ThresholdBasedBumpingContender : public Contender {
             };
             doPerformTest(keys, x);
         }
-
-        size_t lookup(std::string &key) override {
-            auto x = [&] (std::string &key) {
-                return kphf(key);
-            };
-            return x(key);
-        }
-
-        bool hasLookup() const override { return true; }
 };
 
 void thresholdBasedBumpingContenderRunner(size_t N, size_t k);

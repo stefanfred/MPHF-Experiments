@@ -48,15 +48,6 @@ class ThresholdBasedBumpingOldContender : public Contender {
             };
             doPerformTest(keys, x);
         }
-
-        size_t lookup(std::string &key) override {
-            auto x = [&] (std::string &key) {
-                return kphf->operator()(bytehamster::util::MurmurHash64(key));
-            };
-            return x(key);
-        }
-
-        bool hasLookup() const override { return true; }
 };
 
 void thresholdBasedBumpingOldContenderRunner(size_t N, size_t k);
