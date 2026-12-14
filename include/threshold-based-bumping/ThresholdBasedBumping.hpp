@@ -267,7 +267,7 @@ public:
                 }
 
 #ifdef STATS
-                if (in_bucket == _k) filled_buckets++;
+                if (in_bucket == capacity) filled_buckets++;
 #endif
 
                 uint64_t b = offset + j;

@@ -38,6 +38,8 @@
 #include "kphf/KPtrHashContender.hpp"
 #include "kphf/FingerprintGroupBumpingContender.hpp"
 #include "kphf/FingerprintThresholdBumpingContender.hpp"
+#include "kphf/PartitionedBruteForceContender.hpp"
+#include "kphf/KConsensusRecSplitContender.hpp"
 
 #ifdef HAS_VULKAN
 #include "bucketplacement/GpuPhobicContender.h"
@@ -154,6 +156,10 @@ const std::vector<ContenderSpec> &allContenders() {
         {"thresholdBasedOld", "Threshold-based bumping (implementation from the literature)", kMinimal,
          RUN_NK(thresholdBasedBumpingOldContenderRunner)},
         {"kRecSplit", "k-RecSplit", kMinimal, RUN_NK(kRecSplitContenderRunner)},
+        {"partitionedBF", "Partitioned brute-force search (minimal K-perfect outer function, consensus seed per superbin)",
+         kAnyLoad, [](const RunConfig &c) { partitionedBruteForceContenderRunner(c.N, c.k, c.alpha); }},
+        {"kConsensus", "Consensus-RecSplit stopping at tasks of k keys (minimal, k a power of 2)",
+         [](size_t k, double a) { return kConsensusRecSplitSupports(k) && isOne(a); }, RUN_NK(kConsensusRecSplitContenderRunner)},
         {"kPtrHash", "k-PtrHash (C++ port), ad-hoc vs. natural (log-count) seed score", kPtrHashSupports,
          [](const RunConfig &c) { kPtrHashContenderRunner(c.N, c.k, c.alpha); }},
         {"fingerprintGroupBumping", "Fingerprint group bumping (one bit per group of bins, any k and alpha <= 1)",

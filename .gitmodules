@@ -52,8 +52,8 @@
 	branch = main
 [submodule "extlib/consensus"]
 	path = extlib/consensus
-	url = https://github.com/ByteHamster/ConsensusRecSplit.git
-	branch = main
+	url = git@github.com:stefanfred/ConsensusRecSplit.git
+	branch = k-perfect-consensus
 [submodule "extlib/morphishash"]
 	path = extlib/morphishash
 	url = https://github.com/stefanfred/MorphisHash.git
