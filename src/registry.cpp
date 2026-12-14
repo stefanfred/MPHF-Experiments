@@ -37,6 +37,7 @@
 #include "kphf/KRecSplitContender.hpp"
 #include "kphf/KPtrHashContender.hpp"
 #include "kphf/ThresholdBasedBumpingSampledContender.hpp"
+#include "kphf/GroupBumpingContender.hpp"
 
 #ifdef HAS_VULKAN
 #include "bucketplacement/GpuPhobicContender.h"
@@ -161,6 +162,9 @@ const std::vector<ContenderSpec> &allContenders() {
         {"kRecSplit", "k-RecSplit", kMinimal, RUN_NK(kRecSplitContenderRunner)},
         {"kPtrHash", "k-PtrHash (C++ port), ad-hoc vs. natural (log-count) seed score", kPtrHashSupports,
          [](const RunConfig &c) { kPtrHashContenderRunner(c.N, c.k, c.alpha); }},
+        {"groupBumping", "Group bumping (one bit per group of bins, any k and alpha <= 1)",
+         [](size_t k, double a) { return k >= 1 && a > 0 && a <= 1.0 + 1e-9; },
+         [](const RunConfig &c) { groupBumpingContenderRunner(c.N, c.k, c.alpha); }},
     };
     return list;
 }
