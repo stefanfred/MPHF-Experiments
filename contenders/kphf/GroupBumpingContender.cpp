@@ -2,9 +2,11 @@
 
 void groupBumpingContenderRunner(size_t N, size_t k, double loadFactor) {
     using namespace kphf::GroupBumping;
-    // f = 0: group size chosen per layer from the actual loads; the fixed values trade space for query time
-    for (double f : {0.0, 0.3, 0.5, 0.632, 0.75}) {
-        GroupBumpingContender<BiRank16>(N, k, loadFactor, f).run();
+    // f = 0: group size chosen per layer from the actual loads. Smaller fixed f = smaller groups: more keys end in
+    // layer 0, so queries get faster (about 2x at f=0.2 for light loads) at the cost of space
+    for (double f : {0.0, 0.5, 0.3, 0.2, 0.1}) {
+        GroupBumpingContender<MidRank16>(N, k, loadFactor, f).run();
     }
     GroupBumpingContender<SuxRank9>(N, k, loadFactor, 0.0).run();
+    GroupBumpingContender<BiRank16>(N, k, loadFactor, 0.0).run();
 }
