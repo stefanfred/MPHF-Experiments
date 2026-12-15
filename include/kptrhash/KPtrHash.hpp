@@ -7,6 +7,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <bytehamster/util/Function.h>
@@ -53,15 +54,13 @@ inline std::string scoreName(Score s) {
 
 /** Space lower bound in bits per key for a k-perfect hash function with load factor alpha. */
 inline double spaceLowerBound(uint64_t k, double alpha) {
-    const uint64_t n = 1000000;
-    std::vector<uint64_t> hist(k + 1, 0);
-    hist[k] = uint64_t(double(n) / alpha / double(k));
-    return tpois::fillLowerBoundBits(hist, n) / double(n);
+    return tpois::spaceLowerBound(k, alpha);
 }
 
 template <size_t K>
 class KPtrHash {
-        static_assert(K >= 1 && K <= 255);
+        static_assert(K >= 1 && K <= 65535);
+        using Load = std::conditional_t<(K <= 255), uint8_t, uint16_t>;
         static constexpr uint64_t C = 0x517cc1b727220a95ul;
 
         uint64_t n = 0;
@@ -152,7 +151,7 @@ class KPtrHash {
                 return bucketStarts[a + 1] - bucketStarts[a] > bucketStarts[b + 1] - bucketStarts[b];
             });
 
-            std::vector<uint8_t> binSizes(numBins, 0);
+            std::vector<Load> binSizes(numBins, 0);
             std::vector<uint64_t> nonFull((numBins + 63) / 64 + 3, 0);
             for (uint64_t b = 0; b < numBins; b++) nonFull[b / 64] |= 1ul << (b % 64);
             seeds.assign(numBuckets, 255); // 0 means bumped
@@ -247,7 +246,7 @@ class KPtrHash {
                 seeds[idx] = uint8_t(bestSeed);
                 for (uint64_t j = start; j < end; j++) {
                     uint64_t bi = toBin(bucketed[j].first, bestSeed);
-                    uint8_t &load = binSizes[bi];
+                    Load &load = binSizes[bi];
                     hist[K - load]--;
                     load++;
                     hist[K - load]++;

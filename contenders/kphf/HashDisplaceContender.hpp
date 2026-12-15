@@ -1,24 +1,31 @@
 #pragma once
 
 #include <HashDisplace.hpp>
+#include <TruncatedPoisson.hpp>
 #include "Contender.h"
 
 template<size_t k, typename BucketFunction, typename Encoding>
 class HashDisplaceContender : public Contender {
     public:
         kphf::HashDisplace::HashDisplace<k, BucketFunction, Encoding> kphf;
-        size_t bucketSize;
+        double bitsPerBucket;
+        /** Average number of keys per bucket, lambda = bitsPerBucket / (space lower bound in bits per key) */
+        double bucketSize;
 
         /**
+         * @param bitsPerBucket target number of seed bits per bucket. The bucket size is chosen such that a bucket
+         *        stores as many bits as the lower bound allows for its keys, so it adapts to k and alpha.
          * @param loadFactor alpha = N/(k*M). For alpha < 1, the optimal bucket function only uses its [0, alpha]
          *        prefix (keys are hashed to [0, alpha) instead of [0, 1)), see OptimalBucketFunction.
          */
-        HashDisplaceContender(const size_t N, const size_t bucketSize, const double loadFactor = 1.0)
-                : Contender(N, k, loadFactor), bucketSize(bucketSize) {
+        HashDisplaceContender(const size_t N, const double bitsPerBucket, const double loadFactor = 1.0)
+                : Contender(N, k, loadFactor), bitsPerBucket(bitsPerBucket),
+                  bucketSize(bitsPerBucket / kphf::tpois::spaceLowerBound(k, loadFactor)) {
         }
 
         std::string name() override {
             return std::string("HashDisplace")
+                    + " bitsPerBucket=" + std::to_string(bitsPerBucket)
                     + " bucketSize=" + std::to_string(bucketSize)
                     + " bucketFunction=" + BucketFunction::name()
                     + " encoding=" + Encoding::name();

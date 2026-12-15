@@ -16,3 +16,6 @@ ptr_hash = "=1.1.0"
 gxhash = "3.5"
 cacheline-ef = "=1.1.0"
 rayon = "1.7.0"
+sux = { git = "https://github.com/vigna/sux-rs.git", rev = "1b55c51a" }
+mem_dbg_04 = { package = "mem_dbg", version = "0.4" }
+dsi-progress-logger = "0.8.11"

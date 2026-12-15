@@ -1,3 +1,5 @@
+#include <regex>
+#include <cstdlib>
 #include "Contender.h"
 
 #include <vector>
@@ -8,6 +10,10 @@
 #include <thread>
 #include <span>
 #include "PerformanceCounter.h"
+#include <set>
+#include <fstream>
+#include <mutex>
+#include <condition_variable>
 
 std::vector<std::string> generateInputData(size_t N, uint64_t seed) {
     std::vector<std::string> inputData;
@@ -36,8 +42,35 @@ std::vector<std::string> generateInputData(size_t N, uint64_t seed) {
     return inputData;
 }
 
+static std::string configKey(const std::string &name, size_t k, double alpha) {
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%.6g", alpha);
+    // the seed bits of PartitionedBruteForce depend on N, so they must not be part of the key
+    std::string n = std::regex_replace(name, std::regex(" seedBitsPerSuperbin=[^ ]*"), "");
+    return n + "|" + std::to_string(k) + "|" + buf;
+}
+
 void Contender::run(bool shouldPrintResult) {
-    std::cout <<  std::endl;
+    static size_t configCounter = 0;
+    size_t configIndex = configCounter++;
+    if (configIndex < startConfig) {
+        return;
+    }
+    if (!configListFile.empty()) {
+        static std::set<std::string> allowed;
+        static bool loaded = false;
+        if (!loaded) {
+            loaded = true;
+            std::ifstream in(configListFile);
+            for (std::string line; std::getline(in, line);) {
+                allowed.insert(line);
+            }
+        }
+        if (!allowed.count(configKey(name(), k_contender, loadFactor))) {
+            return;
+        }
+    }
+    std::cout << std::endl << "CONFIGSTART index=" << configIndex << " key=" << configKey(name(), k_contender, loadFactor) << std::endl;
     std::cout << "Contender: " << name().substr(0, name().find(' ')) << std::endl;
 
     if (seed == 0) {
@@ -53,19 +86,44 @@ void Contender::run(bool shouldPrintResult) {
     beforeConstruction(keys);
 
     std::cout << "Cooldown" << std::endl;
-    usleep(1000*1000);
+    if (!getenv("NO_COOLDOWN")) usleep(1000*1000);
     std::cout << "Constructing" << std::endl;
 
+    // Watchdog for the construction: configurations that need more than maxConstructionNsPerKey are dropped.
+    std::mutex watchdogMutex;
+    std::condition_variable watchdogCv;
+    bool constructionDone = false;
+    std::thread watchdog;
+    if (maxConstructionNsPerKey > 0) {
+        watchdog = std::thread([&] {
+            std::unique_lock<std::mutex> lock(watchdogMutex);
+            if (!watchdogCv.wait_for(lock, std::chrono::nanoseconds(maxConstructionNsPerKey * N), [&] { return constructionDone; })) {
+                std::cout << "TOOSLOW index=" << configIndex << " key=" << configKey(name(), k_contender, loadFactor)
+                          << " limitNsPerKey=" << maxConstructionNsPerKey << std::endl;
+                std::cout.flush();
+                _exit(75);
+            }
+        });
+    }
+    auto stopWatchdog = [&] {
+        if (watchdog.joinable()) {
+            { std::lock_guard<std::mutex> lock(watchdogMutex); constructionDone = true; }
+            watchdogCv.notify_all();
+            watchdog.join();
+        }
+    };
     PerformanceCounter constructionCounter;
     constructionCounter.start();
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
     try {
         construct(keys);
     } catch (const std::exception& e) {
+        stopWatchdog();
         std::cout<<"Error: "<<e.what()<<std::endl;
         return;
     }
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
+    stopWatchdog();
     constructionCounter.stop();
     constructionTimeMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(end - begin).count();
     constructionCacheMisses = constructionCounter.getCount();
@@ -85,7 +143,7 @@ void Contender::run(bool shouldPrintResult) {
         }
         beforeQueries(queryPlan);
         std::cout << "Cooldown" << std::endl;
-        usleep(1000*1000);
+        if (!getenv("NO_COOLDOWN")) usleep(1000*1000);
         std::cout<<"Querying"<<std::endl;
         if (numQueryThreads == 1) {
             PerformanceCounter queryCounter;
@@ -153,3 +211,6 @@ bool Contender::skipTests = false;
 bool Contender::staticSet = false;
 size_t Contender::numSetQueries = 2e6;
 size_t Contender::setWordBits = 64;
+size_t Contender::maxConstructionNsPerKey = 0;
+size_t Contender::startConfig = 0;
+std::string Contender::configListFile;

@@ -87,4 +87,14 @@ inline double fillLowerBoundBits(const std::vector<uint64_t> &hist, uint64_t n) 
     return std::max(0.0, nats / std::log(2.0));
 }
 
+/** Space lower bound in bits per key of a k-perfect hash function with load factor alpha (n keys, n/(alpha k) bins). */
+inline double spaceLowerBound(uint64_t k, double alpha) {
+    // Fix the number of bins (instead of n) so that alpha=1 is exactly minimal also if k does not divide n
+    const uint64_t bins = 100000;
+    const uint64_t n = std::min(bins * k, uint64_t(std::llround(double(bins) * double(k) * alpha)));
+    std::vector<uint64_t> hist(k + 1, 0);
+    hist[k] = bins;
+    return fillLowerBoundBits(hist, n) / double(n);
+}
+
 }

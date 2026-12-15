@@ -22,6 +22,12 @@ class Contender {
         static size_t numSetQueries;
         /** Fingerprint width in bits (32 or 64) stored in the static set. k * wordBits/8 should be 64 (cache line). */
         static size_t setWordBits;
+        /** Watchdog: abort a construction taking more than this many nanoseconds per key (0 = off) and exit with code 75. */
+        static size_t maxConstructionNsPerKey;
+        /** Configurations are numbered in the order run() is called; the first startConfig ones are skipped. */
+        static size_t startConfig;
+        /** If not empty, only configurations listed in this file ("name|k|loadFactor" per line) are run. */
+        static std::string configListFile;
 
         const size_t N;
         /** Number of keys that may be mapped to the same output position (k-perfect hashing, k=1 is classic PHF). */

@@ -10,12 +10,11 @@ template <size_t k>
 struct HashDisplaceContenderRunner {
     void operator() (size_t N, double loadFactor) const {
         using namespace kphf::HashDisplace;
-        // TODO There is no good reason for this formula
-        const double b = sqrt(k) * log2(2 * std::numbers::pi * k) * 1.25;
-        for (size_t i = 1; i <= 10; i++) {
-            size_t bucketSize = (b * i) / 10;
-            HashDisplaceContender<k, OptimalBucketFunction<k>, CompactEncoding>(N, bucketSize, loadFactor).run();
-            HashDisplaceContender<k, OptimalBucketFunction<k>, RiceEncoding>(N, bucketSize, loadFactor).run();
+        // The bucket size follows from the seed bits per bucket and the lower bound, see HashDisplaceContender.
+        // Construction time grows about like 2^bitsPerBucket per bucket.
+        for (double bitsPerBucket : {0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 14.0, 16.0}) {
+            HashDisplaceContender<k, OptimalBucketFunction<k>, CompactEncoding>(N, bitsPerBucket, loadFactor).run();
+            HashDisplaceContender<k, OptimalBucketFunction<k>, RiceEncoding>(N, bitsPerBucket, loadFactor).run();
         }
     }
 };

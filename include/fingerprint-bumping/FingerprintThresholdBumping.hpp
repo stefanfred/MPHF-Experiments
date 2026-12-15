@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -46,9 +47,11 @@ class FingerprintThresholdBumping {
         uint64_t gOff;  // first bit of the layer in the kept-bin vector
         uint64_t T0;    // first threshold; smaller fingerprints always stay
         uint64_t tab;   // offset of the layer's threshold table
+        uint64_t nl;    // keys of the layer; with A, this determines the threshold table
     };
     size_t N = 0, k = 1, M = 0;
     double gamma = 1;
+    bool countTables = true;
     std::vector<Layer> layers;
     std::vector<uint64_t> thresholds;  // CODES values per layer, the last one is 2^32 (keep all)
     Rank kept;
@@ -86,9 +89,26 @@ class FingerprintThresholdBumping {
     /** @param gamma overloading of each layer (>= 1) */
     FingerprintThresholdBumping(const std::vector<std::string> &keys, size_t k, size_t numBins, double gamma = 1.2)
         : N(keys.size()), k(k), M(numBins), gamma(gamma) {
-        if (uint64_t(N) > uint64_t(k) * M) throw std::invalid_argument("load factor > 1");
-        std::vector<uint64_t> cur(N), next, bits;
+        std::vector<uint64_t> cur(N);
         for (size_t i = 0; i < N; i++) cur[i] = Hash128(keys[i]).hi * STEP;
+        build(cur);
+    }
+
+    /**
+     * From 64-bit hashes of the keys. With countTables = false, the threshold tables are not counted in count_bits,
+     * because they can be recomputed from k and the stored (keys, bins) of each layer.
+     */
+    FingerprintThresholdBumping(std::span<const uint64_t> hashes, size_t k, size_t numBins, double gamma, bool countTables)
+        : N(hashes.size()), k(k), M(numBins), gamma(gamma), countTables(countTables) {
+        std::vector<uint64_t> cur(N);
+        for (size_t i = 0; i < N; i++) cur[i] = hashes[i] * STEP;
+        build(cur);
+    }
+
+  private:
+    void build(std::vector<uint64_t> &cur) {
+        if (uint64_t(N) > uint64_t(k) * M) throw std::invalid_argument("load factor > 1");
+        std::vector<uint64_t> next, bits;
         uint64_t R = M, gOff = 0, rank = 0;
         std::vector<uint32_t> cnt, start, fps;
         std::vector<uint64_t> binOf, code;
@@ -101,7 +121,7 @@ class FingerprintThresholdBumping {
             uint64_t A = std::clamp<uint64_t>(uint64_t(std::llround(double(nl) * double(M) / (gamma * double(N)))), 1, R);
             if (stuck >= 8) A = R;  // tiny last layers: overloading can make progress impossible
             Layer L;
-            L.A = A, L.gOff = gOff, L.tab = thresholds.size();
+            L.A = A, L.gOff = gOff, L.tab = thresholds.size(), L.nl = nl;
             thresholds.resize(thresholds.size() + CODES);
             thresholdTable(k, double(nl) / double(A), thresholds.data() + L.tab);
             const uint64_t *T = thresholds.data() + L.tab;
@@ -176,6 +196,8 @@ class FingerprintThresholdBumping {
         kept = Rank(bits, gOff);
     }
 
+  public:
+
     size_t operator()(const std::string &key) const { return operator()(Hash128(key).hi); }
 
     size_t operator()(uint64_t h) const {
@@ -196,7 +218,7 @@ class FingerprintThresholdBumping {
 
     size_t count_bits() const {
         return 8 * sizeof(*this) + layers.size() * 8 * sizeof(Layer) + kept.bits() + codes.size() * 8
-               + thresholds.size() * 32;  // tables could be recomputed from (k, layer load); count them anyway
+               + (countTables ? thresholds.size() * 32 : 0);  // tables can be recomputed from (k, nl, A)
     }
     size_t numLayers() const { return layers.size(); }
     double averageDepth() const { return N ? double(keySteps) / double(N) : 0; }

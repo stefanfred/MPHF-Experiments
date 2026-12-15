@@ -114,8 +114,15 @@ inline uint64_t queryFulcrums(const std::array<uint64_t, fulcs_n> &fulcs, uint64
 template <size_t k, size_t fulcs_n = 1024>
 class OptimalBucketFunction {
     private:
+        // The fulcrums only depend on k, so they are shared by all instances (like a compile-time table) instead of
+        // being stored in every object, where they would be counted as 64 KiBit of space.
         // TODO: Make static constexpr when compiling got faster
-        std::array<uint64_t, fulcs_n> fulcrums = optimal_bucket_function::getBucketFunctionFulcrums<fulcs_n, k>();
+        static const std::array<uint64_t, fulcs_n> &sharedFulcrums() {
+            static const std::array<uint64_t, fulcs_n> table
+                    = optimal_bucket_function::getBucketFunctionFulcrums<fulcs_n, k>();
+            return table;
+        }
+        const std::array<uint64_t, fulcs_n> *fulcrums = &sharedFulcrums();
         uint64_t lf64;
         uint64_t nbuckets;
     public:
@@ -128,7 +135,7 @@ class OptimalBucketFunction {
                 assert(lf64 > 0);
 
                 auto is_ok = [&](uint64_t nb) -> bool {
-                    return optimal_bucket_function::queryFulcrums<fulcs_n>(fulcrums, lf64 - 1, nb) < nbuckets;
+                    return optimal_bucket_function::queryFulcrums<fulcs_n>(*fulcrums, lf64 - 1, nb) < nbuckets;
                 };
                 uint64_t l = nbuckets, r;
                 while (is_ok(r = 2 * l)) l = r;
@@ -145,7 +152,7 @@ class OptimalBucketFunction {
             if (lf64 != 0) {
                 hash = bytehamster::util::fastrange64(hash, lf64);
             }
-            return optimal_bucket_function::queryFulcrums(fulcrums, hash, nbuckets);
+            return optimal_bucket_function::queryFulcrums(*fulcrums, hash, nbuckets);
         }
 
         static std::string name() {

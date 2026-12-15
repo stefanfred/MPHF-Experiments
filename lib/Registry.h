@@ -26,6 +26,8 @@ struct ContenderSpec {
     const char *description;
     bool (*supports)(size_t k, double alpha);
     void (*run)(const RunConfig &config);
+    /** Parameter-selection grids are only run when selected explicitly, not with --all */
+    bool inAll = true;
 };
 
 const std::vector<ContenderSpec> &allContenders();

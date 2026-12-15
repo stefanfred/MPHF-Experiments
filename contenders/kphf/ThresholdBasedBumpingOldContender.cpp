@@ -5,7 +5,9 @@
 template <size_t k>
 struct ThresholdBasedBumpingOldContenderRunner {
     void operator() (size_t N) const {
-        ThresholdBasedBumpingOldContender<k>(N).run();
+        if constexpr (k >= 2) { // The bumped k-perfect hash function of the original implementation needs k >= 2
+            ThresholdBasedBumpingOldContender<k>(N).run();
+        }
     }
 };
 

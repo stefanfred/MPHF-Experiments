@@ -15,8 +15,11 @@ struct KRecSplitContenderRunner {
     void operator() (size_t N) const {
         dispatchBucketSize<k, 1>(N);
         dispatchBucketSize<k, 2>(N);
-        dispatchBucketSize<k, 4>(N);
-        if constexpr (k <= 50) {
+        // Leaf size 4 exceeds 10 us per key for k = 128, leaf size 6 already for k = 8 (measured at 1M keys)
+        if constexpr (k < 128) {
+            dispatchBucketSize<k, 4>(N);
+        }
+        if constexpr (k < 8) {
             dispatchBucketSize<k, 6>(N);
         }
     }

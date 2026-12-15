@@ -5,7 +5,7 @@
 template <size_t k>
 struct KPtrHashContenderRunner {
     void operator() (size_t N, double loadFactor) const {
-        if constexpr (k <= 255) {
+        {
             using Score = kphf::KPtrHash::Score;
             // Like the Rust benchmark: a target space relative to the lower bound, plus some absolute values for
             // large k where the lower bound is tiny (8 bits per bucket need buckets of at most a few hundred keys).
@@ -19,8 +19,6 @@ struct KPtrHashContenderRunner {
                     KPtrHashContender<k>(N, loadFactor, bitsPerKey, score).run();
                 }
             }
-        } else {
-            (void) N; (void) loadFactor;
         }
     }
 };

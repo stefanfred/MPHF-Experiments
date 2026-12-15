@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 #include <ranges>
 
@@ -73,8 +75,13 @@ namespace kphf::HashDisplace {
                 : nbuckets(0), nbins(0), bucketFunction(0, 1.0) {
         }
 
-        HashDisplace(const std::vector<std::string> &items, uint64_t bucket_size, double load_factor = 1.0)
-                : nbuckets((items.size() + bucket_size - 1) / bucket_size),
+        /**
+         * @param bucket_size average number of keys per bucket (lambda), may be fractional
+         * @param load_factor alpha = n / (k * nbins). For alpha < 1, only the [0, alpha] prefix of the bucket function
+         *        is used, see OptimalBucketFunction.
+         */
+        HashDisplace(const std::vector<std::string> &items, double bucket_size, double load_factor = 1.0)
+                : nbuckets(std::max<uint64_t>(1, uint64_t(std::ceil(double(items.size()) / bucket_size)))),
                   nbins(ceil(items.size() / load_factor / k)),
                   bucketFunction(nbuckets, load_factor) {
             assert(bucket_size > 0);
@@ -118,7 +125,7 @@ namespace kphf::HashDisplace {
             std::vector<uint64_t> seeds_vec(nbuckets);
 #ifdef STATS
             auto &[stats_count, stats_vec] =
-              stats<BucketFunction>.try_emplace(Config { items.size(), k, bucket_size }, std::piecewise_construct, std::make_tuple(0), std::make_tuple(nbuckets)).first->second;
+              stats<BucketFunction>.try_emplace(Config { items.size(), k, uint64_t(bucket_size) }, std::piecewise_construct, std::make_tuple(0), std::make_tuple(nbuckets)).first->second;
             stats_count++;
             auto stats_it = stats_vec.begin();
 #endif

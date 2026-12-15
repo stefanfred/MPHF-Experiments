@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include <ranges>
+#include <span>
 
 #include <sux/bits/EliasFano.hpp>
 #include <ips2ra.hpp>
@@ -60,10 +61,15 @@ inline double success_exp(uint64_t n, uint64_t k, const std::vector<ThresholdInf
     return e;
 }
 
-inline double best_error(uint64_t n, size_t k, const std::vector<ThresholdInfo> &thresholds, const std::vector<double> &lgamma_cache) {
+/**
+ * @param tune expected number of successful (seed, threshold) choices per bucket that the allowed number of extra
+ *        bumped keys is chosen for. Values closer to 1 bump fewer keys (less space) but make the consensus search
+ *        backtrack more often (slower construction).
+ */
+inline double best_error(uint64_t n, size_t k, const std::vector<ThresholdInfo> &thresholds, const std::vector<double> &lgamma_cache,
+                         double tune) {
     uint64_t goal = std::min(n, k);
-    constexpr double TUNE = 1.05;
-    double need = TUNE;
+    double need = tune;
     need -= success_exp(n, goal, thresholds, lgamma_cache);
     if (need <= 0) {
         return 0;
@@ -89,13 +95,14 @@ template <uint64_t k, int threshold_size>
 struct AllowedImperfectBumping {
     static constexpr uint64_t n_thresholds = 1ul << threshold_size;
     const uint64_t max_n;
+    const double tune;
     std::vector<double> thresholds;
     std::vector<ThresholdInfo> threshold_info;
     std::vector<double> lgamma_cache;
     std::vector<AllowedImperfectBumpingEntry> errors;
 
-    AllowedImperfectBumping(double lambda)
-        : max_n(static_cast<uint64_t>(2ul * k * lambda)) {
+    AllowedImperfectBumping(double lambda, double tune)
+        : max_n(static_cast<uint64_t>(2ul * k * lambda)), tune(tune) {
         thresholds = ThresholdBasedBumping::compute_thresholds_normalized(k, lambda*k, n_thresholds);
         threshold_info = compute_threshold_info(thresholds);
         lgamma_cache = compute_lgamma_cache(max_n);
@@ -104,7 +111,7 @@ struct AllowedImperfectBumping {
 
     AllowedImperfectBumpingEntry getAllowed(size_t actualBucketSize) {
         if (errors[actualBucketSize].allowedBumped == ~0ul) {
-            double e = best_error(actualBucketSize, k, threshold_info, lgamma_cache);
+            double e = best_error(actualBucketSize, k, threshold_info, lgamma_cache, tune);
             uint64_t q = static_cast<uint64_t>(e);
             errors[actualBucketSize] = {q+1, ThresholdBasedBumping::double_to_u64(e-q)};
         }
@@ -337,11 +344,20 @@ private:
     ThresholdBasedBumpingConsensus() : n(0), gaps({}, 0) {
     }
 
-    explicit ThresholdBasedBumpingConsensus(const std::vector<std::string> &keys, double overload)
-            : ThresholdBasedBumpingConsensus(hashKeys(keys, overload), overload) {
+    explicit ThresholdBasedBumpingConsensus(const std::vector<std::string> &keys, double overload, double tune = 1.05)
+            : ThresholdBasedBumpingConsensus(hashKeys(keys, overload), overload, tune) {
     }
 
     static std::vector<Key> hashKeys(const std::vector<std::string> &keys, double overload) {
+        std::vector<Hash128> hashes;
+        hashes.reserve(keys.size());
+        for (const auto &key : keys) {
+            hashes.emplace_back(key);
+        }
+        return hashKeys(hashes, overload);
+    }
+
+    static std::vector<Key> hashKeys(std::span<const Hash128> keys, double overload) {
         uint64_t total_buckets = (keys.size() + k - 1) / k;
         double overload_bucket_size = k * overload;
         uint64_t cur_buckets = std::ceil(keys.size() / overload_bucket_size);
@@ -353,17 +369,16 @@ private:
 
         std::vector<Key> hashed_keys;
         hashed_keys.reserve(keys.size());
-        for (const auto &key : keys) {
-            Hash128 hash(key);
+        for (const Hash128 &hash : keys) {
             hashed_keys.emplace_back(calculateBucket(hash, 0, cur_buckets), 0, hash);
         }
         return hashed_keys;
     }
 
-    explicit ThresholdBasedBumpingConsensus(std::vector<Key> keys, double overload)
+    explicit ThresholdBasedBumpingConsensus(std::vector<Key> keys, double overload, double tune = 1.05)
             : n(keys.size()), gaps({}, 0),
               avail_thresholds(ThresholdBasedBumping::compute_thresholds<n_thresholds>(k, k * overload)) {
-        AllowedImperfectBumping<k, threshold_size> allowedImperfectBumping(overload);
+        AllowedImperfectBumping<k, threshold_size> allowedImperfectBumping(overload, tune);
 
         double overload_bucket_size = k * overload;
         uint64_t total_buckets = (n + k - 1) / k;

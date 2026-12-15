@@ -3,6 +3,7 @@ mod fmph_go_contender;
 mod phast_contender;
 mod phast_plus_contender;
 mod phast_plus_wrapped_contender;
+mod phastr_contender;
 mod ptr_hash_contender;
 
 use std::os::raw::c_char;

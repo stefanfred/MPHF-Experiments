@@ -13,6 +13,7 @@
 #include "fingerprinting/RustFmphContender.h"
 #include "fingerprinting/RustFmphGoContender.h"
 #include "bucketplacement/RustPhastContender.h"
+#include "bucketplacement/RustPhastRContender.h"
 #include "bucketplacement/RustPtrHashContender.h"
 #include "shockhash/BipartiteShockHashContender.h"
 #include "bucketplacement/FchContender.h"
@@ -40,6 +41,7 @@
 #include "kphf/FingerprintThresholdBumpingContender.hpp"
 #include "kphf/PartitionedBruteForceContender.hpp"
 #include "kphf/KConsensusRecSplitContender.hpp"
+#include "kphf/ConsensusMorphisHashContender.hpp"
 
 #ifdef HAS_VULKAN
 #include "bucketplacement/GpuPhobicContender.h"
@@ -63,10 +65,11 @@ static bool bdzSupports(size_t k, double alpha) { return k == 1 && alpha > 0 && 
 static bool kMinimal(size_t k, double alpha) { return isCompiledK(k) && isOne(alpha); }
 // k-perfect hash functions with compile-time k that support any load factor alpha <= 1
 static bool kAnyLoad(size_t k, double alpha) { return isCompiledK(k) && alpha > 0 && alpha <= 1.0 + 1e-9; }
-// k-PtrHash: compile-time k <= 255 (8-bit bin loads), non-minimal only
-static bool kPtrHashSupports(size_t k, double alpha) { return isCompiledK(k) && k <= 255 && alpha > 0 && alpha < 0.995; }
+// k-PtrHash: compile-time k, non-minimal only
+static bool kPtrHashSupports(size_t k, double alpha) { return isCompiledK(k) && alpha > 0 && alpha < 0.995; }
 // CHD from cmph can be configured for arbitrary k, but never terminates for alpha=1
-static bool kChdSupports(size_t k, double alpha) { return k >= 2 && alpha > 0 && alpha < 0.995; }
+// cmph aborts ("Range wrong") or needs more than 10 us per key for k = 128 (measured), so only smaller k are run
+static bool kChdSupports(size_t k, double alpha) { return k >= 2 && k < 128 && alpha > 0 && alpha < 0.995; }
 
 // Runners ---------------------------------------------------------------------------------------------------------
 #define RUN_N(fn) [](const RunConfig &c) { fn(c.N); }
@@ -111,6 +114,12 @@ const std::vector<ContenderSpec> &allContenders() {
         {"bipartiteShockHashFlat", "Bipartite ShockHash-Flat", minimalPhfOnly, RUN_N(bipartiteShockHashFlatContenderRunner)},
         {"morphisHash", "MorphisHash", minimalPhfOnly, RUN_N(morphisHashContenderRunner)},
         {"morphisHashFlat", "MorphisHash-Flat", minimalPhfOnly, RUN_N(morphisHashFlatContenderRunner)},
+        {"consensusMorphisHash", "MorphisHash leaves with consensus-encoded seed pairs in k-Consensus-RecSplit",
+         minimalPhfOnly, RUN_N(consensusMorphisHashContenderRunner)},
+        {"consensusMorphisHashFlat", "MorphisHash leaves with consensus-encoded seed pairs below threshold-based bumping with consensus",
+         minimalPhfOnly, RUN_N(consensusMorphisHashFlatContenderRunner)},
+        {"consensusMorphisHashGrid", "Consensus-MorphisHash, layout and parameter grid for parameter selection (not part of --all)",
+         minimalPhfOnly, RUN_N(consensusMorphisHashGridRunner), false},
         {"pthash", "PTHash", phfAnyLoad,
          [](const RunConfig &c) { ptHashContenderRunner(c.N, c.alpha, c.minimalOnly); }},
         {"partitionedPthash", "Partitioned PTHash", phfAnyLoad,
@@ -140,6 +149,7 @@ const std::vector<ContenderSpec> &allContenders() {
         {"rustFmph", "Rust FMPH", minimalPhfOnly, RUN_N(rustFmphContenderRunner)},
         {"rustFmphGo", "Rust FMPH-GO", minimalPhfOnly, RUN_N(rustFmphGoContenderRunner)},
         {"rustPHast", "Rust PHast", minimalPhfOnly, RUN_N(rustPHastContenderRunner)},
+        {"rustPHastR", "Rust PHastR (sux)", minimalPhfOnly, RUN_N(rustPHastRContenderRunner)},
         {"rustPHastPlus", "Rust PHast+", minimalPhfOnly, RUN_N(rustPHastPlusWrappedContenderRunner)},
         {"rustPtrHash", "Rust PtrHash", minimalPhfOnly, RUN_N(rustPtrHashContenderRunner)},
         {"fiPS", "FiPS", minimalPhfOnly, RUN_N(fiPSContenderRunner)},
@@ -153,13 +163,16 @@ const std::vector<ContenderSpec> &allContenders() {
         {"thresholdBased", "Threshold-based bumping", kMinimal, RUN_NK(thresholdBasedBumpingContenderRunner)},
         {"thresholdBasedConsensus", "Threshold-based bumping with consensus", kMinimal,
          RUN_NK(thresholdBasedBumpingConsensusContenderRunner)},
-        {"thresholdBasedOld", "Threshold-based bumping (implementation from the literature)", kMinimal,
+        {"thresholdBasedOld", "Threshold-based bumping (implementation from the literature)",
+         [](size_t k, double a) { return k >= 2 && kMinimal(k, a); },
          RUN_NK(thresholdBasedBumpingOldContenderRunner)},
         {"kRecSplit", "k-RecSplit", kMinimal, RUN_NK(kRecSplitContenderRunner)},
         {"partitionedBF", "Partitioned brute-force search (minimal K-perfect outer function, consensus seed per superbin)",
          kAnyLoad, [](const RunConfig &c) { partitionedBruteForceContenderRunner(c.N, c.k, c.alpha); }},
         {"kConsensus", "Consensus-RecSplit stopping at tasks of k keys (minimal, k a power of 2)",
          [](size_t k, double a) { return kConsensusRecSplitSupports(k) && isOne(a); }, RUN_NK(kConsensusRecSplitContenderRunner)},
+        {"kConsensusGrid", "k-Consensus-RecSplit, dense (bucketSize, overhead) grid for parameter selection (not part of --all)",
+         [](size_t k, double a) { return kConsensusRecSplitGridSupports(k) && isOne(a); }, RUN_NK(kConsensusRecSplitGridRunner), false},
         {"kPtrHash", "k-PtrHash (C++ port), ad-hoc vs. natural (log-count) seed score", kPtrHashSupports,
          [](const RunConfig &c) { kPtrHashContenderRunner(c.N, c.k, c.alpha); }},
         {"fingerprintGroupBumping", "Fingerprint group bumping (one bit per group of bins, any k and alpha <= 1)",
